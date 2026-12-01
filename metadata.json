@@ -1,0 +1,8 @@
+{
+  "name": "AI/ML Mastery Journey",
+  "description": "Personal AI/ML learning command center to log studies, track roadmap mastery, organize knowledge libraries, manage projects, and analyze learning progress.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

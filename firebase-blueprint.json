@@ -1,0 +1,269 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private profile and personal study target preferences for an authenticated user.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "maxLength": 254 },
+        "displayName": { "type": "string", "maxLength": 120 },
+        "dailyGoalMinutes": { "type": "number" },
+        "weeklyGoalHours": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "displayName", "dailyGoalMinutes", "weeklyGoalHours", "createdAt", "updatedAt"]
+    },
+    "Category": {
+      "title": "Category",
+      "description": "Hierarchical knowledge library category or subcategory created by the user.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "parentId": { "type": "string", "maxLength": 128 },
+        "sortOrder": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "uid", "name", "parentId", "sortOrder", "createdAt", "updatedAt"]
+    },
+    "LearningRecord": {
+      "title": "LearningRecord",
+      "description": "Detailed AI/ML learning record including Markdown notes, code snippets, formulas, and links.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "categoryId": { "type": "string", "maxLength": 128 },
+        "subcategoryId": { "type": "string", "maxLength": 128 },
+        "subjectName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "subcategoryName": { "type": "string", "maxLength": 100 },
+        "dateStudied": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$", "maxLength": 10 },
+        "durationMinutes": { "type": "number" },
+        "conceptsLearned": { "type": "string", "maxLength": 4000 },
+        "detailedNotes": { "type": "string", "maxLength": 40000 },
+        "practicalExercises": { "type": "string", "maxLength": 10000 },
+        "codeSnippets": { "type": "string", "maxLength": 20000 },
+        "importantFormulas": { "type": "string", "maxLength": 10000 },
+        "resourceUrls": { "type": "array" },
+        "difficultyLevel": { "type": "string", "enum": ["Beginner", "Intermediate", "Advanced", "Frontier"] },
+        "understandingLevel": { "type": "number" },
+        "completionStatus": { "type": "string", "enum": ["In Progress", "Completed", "Needs Revision"] },
+        "personalObservations": { "type": "string", "maxLength": 4000 },
+        "nextTopics": { "type": "string", "maxLength": 2000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id", "uid", "title", "categoryId", "subcategoryId", "subjectName", "subcategoryName",
+        "dateStudied", "durationMinutes", "conceptsLearned", "detailedNotes", "practicalExercises",
+        "codeSnippets", "importantFormulas", "resourceUrls", "difficultyLevel", "understandingLevel",
+        "completionStatus", "personalObservations", "nextTopics", "createdAt", "updatedAt"
+      ]
+    },
+    "RecordAttachment": {
+      "title": "RecordAttachment",
+      "description": "Direct uploaded file attachment (PDF, image, document, or code file) linked to a learning record.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "recordId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "fileName": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "mimeType": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "fileSize": { "type": "number" },
+        "contentBase64": { "type": "string", "minLength": 1, "maxLength": 750000 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "uid", "recordId", "fileName", "mimeType", "fileSize", "contentBase64", "createdAt"]
+    },
+    "RoadmapStage": {
+      "title": "RoadmapStage",
+      "description": "Progressive AI/ML career roadmap stage.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "stageNumber": { "type": "number" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "description": { "type": "string", "maxLength": 1000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "uid", "stageNumber", "title", "description", "createdAt", "updatedAt"]
+    },
+    "RoadmapTopic": {
+      "title": "RoadmapTopic",
+      "description": "Individual topic within an AI/ML roadmap stage with explicit mastery state.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "stageId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "status": { "type": "string", "enum": ["Not Started", "Learning", "Practiced", "Completed", "Needs Revision"] },
+        "notes": { "type": "string", "maxLength": 2000 },
+        "sortOrder": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "uid", "stageId", "title", "status", "notes", "sortOrder", "createdAt", "updatedAt"]
+    },
+    "Project": {
+      "title": "Project",
+      "description": "Practical AI/ML engineering portfolio project.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "description": { "type": "string", "maxLength": 4000 },
+        "techStack": { "type": "string", "maxLength": 600 },
+        "algorithmsUsed": { "type": "string", "maxLength": 600 },
+        "dataset": { "type": "string", "maxLength": 300 },
+        "githubUrl": { "type": "string", "maxLength": 500 },
+        "liveUrl": { "type": "string", "maxLength": 500 },
+        "documentation": { "type": "string", "maxLength": 20000 },
+        "startDate": { "type": "string", "maxLength": 10 },
+        "completionDate": { "type": "string", "maxLength": 10 },
+        "status": { "type": "string", "enum": ["Planning", "In Progress", "Completed", "Archived"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id", "uid", "name", "description", "techStack", "algorithmsUsed", "dataset",
+        "githubUrl", "liveUrl", "documentation", "startDate", "completionDate", "status",
+        "createdAt", "updatedAt"
+      ]
+    },
+    "Goal": {
+      "title": "Goal",
+      "description": "Daily, weekly, monthly, or yearly learning target.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "cadence": { "type": "string", "enum": ["Daily", "Weekly", "Monthly", "Yearly"] },
+        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "targetValue": { "type": "number" },
+        "currentValue": { "type": "number" },
+        "unit": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "subjectFilter": { "type": "string", "maxLength": 100 },
+        "deadline": { "type": "string", "maxLength": 10 },
+        "completed": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id", "uid", "cadence", "title", "targetValue", "currentValue", "unit",
+        "subjectFilter", "deadline", "completed", "createdAt", "updatedAt"
+      ]
+    },
+    "Milestone": {
+      "title": "Milestone",
+      "description": "Project, research, or career milestone achievement.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "type": { "type": "string", "enum": ["Project", "Research", "Career"] },
+        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "description": { "type": "string", "maxLength": 1500 },
+        "targetDate": { "type": "string", "maxLength": 10 },
+        "achieved": { "type": "boolean" },
+        "achievedAt": { "type": "string", "maxLength": 30 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "uid", "type", "title", "description", "targetDate", "achieved", "achievedAt", "createdAt", "updatedAt"]
+    },
+    "Resource": {
+      "title": "Resource",
+      "description": "Centralized AI/ML study resource optionally linked to a learning record.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "resourceType": {
+          "type": "string",
+          "enum": ["Documentation", "Research Paper", "YouTube", "Online Course", "GitHub", "Article", "Book"]
+        },
+        "url": { "type": "string", "maxLength": 1000 },
+        "notes": { "type": "string", "maxLength": 3000 },
+        "linkedRecordId": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "uid", "title", "resourceType", "url", "notes", "linkedRecordId", "createdAt", "updatedAt"]
+    },
+    "Revision": {
+      "title": "Revision",
+      "description": "Scheduled spaced-repetition revision item for a studied AI/ML topic.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "recordId": { "type": "string", "maxLength": 128 },
+        "topicTitle": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "scheduledDate": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$", "maxLength": 10 },
+        "status": { "type": "string", "enum": ["Scheduled", "Completed", "Overdue"] },
+        "notes": { "type": "string", "maxLength": 2000 },
+        "completedAt": { "type": "string", "maxLength": 30 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "uid", "recordId", "topicTitle", "scheduledDate", "status", "notes", "completedAt", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Owner-only user profile and study targets."
+    },
+    "/users/{userId}/categories/{categoryId}": {
+      "schema": { "$ref": "#/entities/Category" },
+      "description": "User-owned knowledge library categories and subcategories."
+    },
+    "/users/{userId}/learningRecords/{recordId}": {
+      "schema": { "$ref": "#/entities/LearningRecord" },
+      "description": "User-owned AI/ML study records."
+    },
+    "/users/{userId}/recordAttachments/{attachmentId}": {
+      "schema": { "$ref": "#/entities/RecordAttachment" },
+      "description": "User-owned direct file attachments linked to learning records."
+    },
+    "/users/{userId}/roadmapStages/{stageId}": {
+      "schema": { "$ref": "#/entities/RoadmapStage" },
+      "description": "User-owned AI/ML career roadmap stages."
+    },
+    "/users/{userId}/roadmapTopics/{topicId}": {
+      "schema": { "$ref": "#/entities/RoadmapTopic" },
+      "description": "User-owned AI/ML roadmap topics with explicit mastery status."
+    },
+    "/users/{userId}/projects/{projectId}": {
+      "schema": { "$ref": "#/entities/Project" },
+      "description": "User-owned AI/ML engineering portfolio projects."
+    },
+    "/users/{userId}/goals/{goalId}": {
+      "schema": { "$ref": "#/entities/Goal" },
+      "description": "User-owned daily/weekly/monthly/yearly learning goals."
+    },
+    "/users/{userId}/milestones/{milestoneId}": {
+      "schema": { "$ref": "#/entities/Milestone" },
+      "description": "User-owned project, research, and career milestones."
+    },
+    "/users/{userId}/resources/{resourceId}": {
+      "schema": { "$ref": "#/entities/Resource" },
+      "description": "User-owned learning resources optionally linked to records."
+    },
+    "/users/{userId}/revisions/{revisionId}": {
+      "schema": { "$ref": "#/entities/Revision" },
+      "description": "User-owned spaced-repetition revision schedules."
+    }
+  }
+}

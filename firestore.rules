@@ -1,0 +1,483 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 0: Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core security primitives
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isEmailVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isVerifiedOwner(userId) {
+      return isEmailVerified() && isValidId(userId) && request.auth.uid == userId;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function parentUserExists(userId) {
+      return exists(/databases/$(database)/documents/users/$(userId));
+    }
+
+    function isIsoDate(val) {
+      return val is string && val.size() == 10 && val.matches('^\\d{4}-\\d{2}-\\d{2}$');
+    }
+
+    function isOptionalIsoDate(val) {
+      return val is string && (val.size() == 0 || (val.size() == 10 && val.matches('^\\d{4}-\\d{2}-\\d{2}$')));
+    }
+
+    // Entity validation blueprints (Pillar 2)
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'dailyGoalMinutes', 'weeklyGoalHours', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'displayName', 'dailyGoalMinutes', 'weeklyGoalHours', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid) && data.uid == request.auth.uid
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 254
+        && data.displayName is string && data.displayName.size() <= 120
+        && data.dailyGoalMinutes is number && data.dailyGoalMinutes >= 0 && data.dailyGoalMinutes <= 1440
+        && data.weeklyGoalHours is number && data.weeklyGoalHours >= 0 && data.weeklyGoalHours <= 168
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCategory(data, categoryId) {
+      return data.keys().hasAll(['id', 'uid', 'name', 'parentId', 'sortOrder', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'uid', 'name', 'parentId', 'sortOrder', 'createdAt', 'updatedAt'])
+        && isValidId(data.id) && data.id == categoryId
+        && isValidId(data.uid) && data.uid == request.auth.uid
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 100
+        && data.parentId is string && data.parentId.size() <= 128
+        && data.sortOrder is number && data.sortOrder >= 0 && data.sortOrder <= 10000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidLearningRecord(data, recordId) {
+      return data.keys().hasAll([
+          'id', 'uid', 'title', 'categoryId', 'subcategoryId', 'subjectName', 'subcategoryName',
+          'dateStudied', 'durationMinutes', 'conceptsLearned', 'detailedNotes', 'practicalExercises',
+          'codeSnippets', 'importantFormulas', 'resourceUrls', 'difficultyLevel', 'understandingLevel',
+          'completionStatus', 'personalObservations', 'nextTopics', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'uid', 'title', 'categoryId', 'subcategoryId', 'subjectName', 'subcategoryName',
+          'dateStudied', 'durationMinutes', 'conceptsLearned', 'detailedNotes', 'practicalExercises',
+          'codeSnippets', 'importantFormulas', 'resourceUrls', 'difficultyLevel', 'understandingLevel',
+          'completionStatus', 'personalObservations', 'nextTopics', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id) && data.id == recordId
+        && isValidId(data.uid) && data.uid == request.auth.uid
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 200
+        && data.categoryId is string && data.categoryId.size() <= 128
+        && data.subcategoryId is string && data.subcategoryId.size() <= 128
+        && data.subjectName is string && data.subjectName.size() >= 1 && data.subjectName.size() <= 100
+        && data.subcategoryName is string && data.subcategoryName.size() <= 100
+        && isIsoDate(data.dateStudied)
+        && data.durationMinutes is number && data.durationMinutes >= 1 && data.durationMinutes <= 1440
+        && data.conceptsLearned is string && data.conceptsLearned.size() <= 4000
+        && data.detailedNotes is string && data.detailedNotes.size() <= 40000
+        && data.practicalExercises is string && data.practicalExercises.size() <= 10000
+        && data.codeSnippets is string && data.codeSnippets.size() <= 20000
+        && data.importantFormulas is string && data.importantFormulas.size() <= 10000
+        && data.resourceUrls is list && data.resourceUrls.size() <= 20
+        && (data.resourceUrls.size() == 0 || data.resourceUrls[0] is map)
+        && data.difficultyLevel in ['Beginner', 'Intermediate', 'Advanced', 'Frontier']
+        && data.understandingLevel is number && data.understandingLevel >= 1 && data.understandingLevel <= 5
+        && data.completionStatus in ['In Progress', 'Completed', 'Needs Revision']
+        && data.personalObservations is string && data.personalObservations.size() <= 4000
+        && data.nextTopics is string && data.nextTopics.size() <= 2000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidRecordAttachment(data, attachmentId) {
+      return data.keys().hasAll(['id', 'uid', 'recordId', 'fileName', 'mimeType', 'fileSize', 'contentBase64', 'createdAt'])
+        && data.keys().hasOnly(['id', 'uid', 'recordId', 'fileName', 'mimeType', 'fileSize', 'contentBase64', 'createdAt'])
+        && isValidId(data.id) && data.id == attachmentId
+        && isValidId(data.uid) && data.uid == request.auth.uid
+        && isValidId(data.recordId)
+        && data.fileName is string && data.fileName.size() >= 1 && data.fileName.size() <= 200
+        && data.mimeType is string && data.mimeType.size() >= 1 && data.mimeType.size() <= 120
+        && data.fileSize is number && data.fileSize >= 1 && data.fileSize <= 524288
+        && data.contentBase64 is string && data.contentBase64.size() >= 1 && data.contentBase64.size() <= 750000
+        && data.createdAt is timestamp;
+    }
+
+    function isValidRoadmapStage(data, stageId) {
+      return data.keys().hasAll(['id', 'uid', 'stageNumber', 'title', 'description', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'uid', 'stageNumber', 'title', 'description', 'createdAt', 'updatedAt'])
+        && isValidId(data.id) && data.id == stageId
+        && isValidId(data.uid) && data.uid == request.auth.uid
+        && data.stageNumber is number && data.stageNumber >= 1 && data.stageNumber <= 100
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
+        && data.description is string && data.description.size() <= 1000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidRoadmapTopic(data, topicId) {
+      return data.keys().hasAll(['id', 'uid', 'stageId', 'title', 'status', 'notes', 'sortOrder', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'uid', 'stageId', 'title', 'status', 'notes', 'sortOrder', 'createdAt', 'updatedAt'])
+        && isValidId(data.id) && data.id == topicId
+        && isValidId(data.uid) && data.uid == request.auth.uid
+        && isValidId(data.stageId)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
+        && data.status in ['Not Started', 'Learning', 'Practiced', 'Completed', 'Needs Revision']
+        && data.notes is string && data.notes.size() <= 2000
+        && data.sortOrder is number && data.sortOrder >= 0 && data.sortOrder <= 10000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidProject(data, projectId) {
+      return data.keys().hasAll([
+          'id', 'uid', 'name', 'description', 'techStack', 'algorithmsUsed', 'dataset',
+          'githubUrl', 'liveUrl', 'documentation', 'startDate', 'completionDate', 'status',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'uid', 'name', 'description', 'techStack', 'algorithmsUsed', 'dataset',
+          'githubUrl', 'liveUrl', 'documentation', 'startDate', 'completionDate', 'status',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id) && data.id == projectId
+        && isValidId(data.uid) && data.uid == request.auth.uid
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 160
+        && data.description is string && data.description.size() <= 4000
+        && data.techStack is string && data.techStack.size() <= 600
+        && data.algorithmsUsed is string && data.algorithmsUsed.size() <= 600
+        && data.dataset is string && data.dataset.size() <= 300
+        && data.githubUrl is string && data.githubUrl.size() <= 500
+        && data.liveUrl is string && data.liveUrl.size() <= 500
+        && data.documentation is string && data.documentation.size() <= 20000
+        && isOptionalIsoDate(data.startDate)
+        && isOptionalIsoDate(data.completionDate)
+        && data.status in ['Planning', 'In Progress', 'Completed', 'Archived']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidGoal(data, goalId) {
+      return data.keys().hasAll([
+          'id', 'uid', 'cadence', 'title', 'targetValue', 'currentValue', 'unit',
+          'subjectFilter', 'deadline', 'completed', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'uid', 'cadence', 'title', 'targetValue', 'currentValue', 'unit',
+          'subjectFilter', 'deadline', 'completed', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id) && data.id == goalId
+        && isValidId(data.uid) && data.uid == request.auth.uid
+        && data.cadence in ['Daily', 'Weekly', 'Monthly', 'Yearly']
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
+        && data.targetValue is number && data.targetValue > 0 && data.targetValue <= 100000
+        && data.currentValue is number && data.currentValue >= 0 && data.currentValue <= 100000
+        && data.unit is string && data.unit.size() >= 1 && data.unit.size() <= 40
+        && data.subjectFilter is string && data.subjectFilter.size() <= 100
+        && isOptionalIsoDate(data.deadline)
+        && data.completed is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMilestone(data, milestoneId) {
+      return data.keys().hasAll([
+          'id', 'uid', 'type', 'title', 'description', 'targetDate', 'achieved', 'achievedAt', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'uid', 'type', 'title', 'description', 'targetDate', 'achieved', 'achievedAt', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id) && data.id == milestoneId
+        && isValidId(data.uid) && data.uid == request.auth.uid
+        && data.type in ['Project', 'Research', 'Career']
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
+        && data.description is string && data.description.size() <= 1500
+        && isOptionalIsoDate(data.targetDate)
+        && data.achieved is bool
+        && data.achievedAt is string && data.achievedAt.size() <= 30
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidResource(data, resourceId) {
+      return data.keys().hasAll([
+          'id', 'uid', 'title', 'resourceType', 'url', 'notes', 'linkedRecordId', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'uid', 'title', 'resourceType', 'url', 'notes', 'linkedRecordId', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id) && data.id == resourceId
+        && isValidId(data.uid) && data.uid == request.auth.uid
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 200
+        && data.resourceType in ['Documentation', 'Research Paper', 'YouTube', 'Online Course', 'GitHub', 'Article', 'Book']
+        && data.url is string && data.url.size() <= 1000
+        && data.notes is string && data.notes.size() <= 3000
+        && data.linkedRecordId is string && data.linkedRecordId.size() <= 128
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidRevision(data, revisionId) {
+      return data.keys().hasAll([
+          'id', 'uid', 'recordId', 'topicTitle', 'scheduledDate', 'status', 'notes', 'completedAt', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'uid', 'recordId', 'topicTitle', 'scheduledDate', 'status', 'notes', 'completedAt', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id) && data.id == revisionId
+        && isValidId(data.uid) && data.uid == request.auth.uid
+        && data.recordId is string && data.recordId.size() <= 128
+        && data.topicTitle is string && data.topicTitle.size() >= 1 && data.topicTitle.size() <= 200
+        && isIsoDate(data.scheduledDate)
+        && data.status in ['Scheduled', 'Completed', 'Overdue']
+        && data.notes is string && data.notes.size() <= 2000
+        && data.completedAt is string && data.completedAt.size() <= 30
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Users collection: strict owner-only PII isolation, list permanently forbidden
+    match /users/{userId} {
+      allow list: if false;
+      allow get: if isVerifiedOwner(userId);
+      allow create: if isVerifiedOwner(userId)
+        && isValidUserProfile(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedOwner(userId)
+        && isValidUserProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'dailyGoalMinutes', 'weeklyGoalHours', 'updatedAt']);
+      allow delete: if isVerifiedOwner(userId);
+
+      // Categories subcollection
+      match /categories/{categoryId} {
+        allow list: if isEmailVerified() && request.auth.uid == userId && resource.data.uid == request.auth.uid;
+        allow get: if isVerifiedOwner(userId) && isValidId(categoryId) && parentUserExists(userId);
+        allow create: if isVerifiedOwner(userId) && isValidId(categoryId)
+          && isValidCategory(incoming(), categoryId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && parentUserExists(userId);
+        allow update: if isVerifiedOwner(userId) && isValidId(categoryId)
+          && isValidCategory(incoming(), categoryId)
+          && incoming().id == existing().id
+          && incoming().uid == existing().uid
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'parentId', 'sortOrder', 'updatedAt'])
+          && parentUserExists(userId);
+        allow delete: if isVerifiedOwner(userId) && isValidId(categoryId) && parentUserExists(userId);
+      }
+
+      // Learning Records subcollection
+      match /learningRecords/{recordId} {
+        allow list: if isEmailVerified() && request.auth.uid == userId && resource.data.uid == request.auth.uid;
+        allow get: if isVerifiedOwner(userId) && isValidId(recordId) && parentUserExists(userId);
+        allow create: if isVerifiedOwner(userId) && isValidId(recordId)
+          && isValidLearningRecord(incoming(), recordId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && parentUserExists(userId);
+        allow update: if isVerifiedOwner(userId) && isValidId(recordId)
+          && isValidLearningRecord(incoming(), recordId)
+          && incoming().id == existing().id
+          && incoming().uid == existing().uid
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'categoryId', 'subcategoryId', 'subjectName', 'subcategoryName',
+            'dateStudied', 'durationMinutes', 'conceptsLearned', 'detailedNotes', 'practicalExercises',
+            'codeSnippets', 'importantFormulas', 'resourceUrls', 'difficultyLevel', 'understandingLevel',
+            'completionStatus', 'personalObservations', 'nextTopics', 'updatedAt'
+          ])
+          && parentUserExists(userId);
+        allow delete: if isVerifiedOwner(userId) && isValidId(recordId) && parentUserExists(userId);
+      }
+
+      // Record Attachments subcollection (immutable create/delete, verifies parent learning record exists)
+      match /recordAttachments/{attachmentId} {
+        allow list: if isEmailVerified() && request.auth.uid == userId && resource.data.uid == request.auth.uid;
+        allow get: if isVerifiedOwner(userId) && isValidId(attachmentId) && parentUserExists(userId);
+        allow create: if isVerifiedOwner(userId) && isValidId(attachmentId)
+          && isValidRecordAttachment(incoming(), attachmentId)
+          && incoming().createdAt == request.time
+          && parentUserExists(userId)
+          && exists(/databases/$(database)/documents/users/$(userId)/learningRecords/$(incoming().recordId));
+        allow update: if false;
+        allow delete: if isVerifiedOwner(userId) && isValidId(attachmentId) && parentUserExists(userId);
+      }
+
+      // Roadmap Stages subcollection
+      match /roadmapStages/{stageId} {
+        allow list: if isEmailVerified() && request.auth.uid == userId && resource.data.uid == request.auth.uid;
+        allow get: if isVerifiedOwner(userId) && isValidId(stageId) && parentUserExists(userId);
+        allow create: if isVerifiedOwner(userId) && isValidId(stageId)
+          && isValidRoadmapStage(incoming(), stageId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && parentUserExists(userId);
+        allow update: if isVerifiedOwner(userId) && isValidId(stageId)
+          && isValidRoadmapStage(incoming(), stageId)
+          && incoming().id == existing().id
+          && incoming().uid == existing().uid
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['stageNumber', 'title', 'description', 'updatedAt'])
+          && parentUserExists(userId);
+        allow delete: if isVerifiedOwner(userId) && isValidId(stageId) && parentUserExists(userId);
+      }
+
+      // Roadmap Topics subcollection (verifies parent stage exists on create)
+      match /roadmapTopics/{topicId} {
+        allow list: if isEmailVerified() && request.auth.uid == userId && resource.data.uid == request.auth.uid;
+        allow get: if isVerifiedOwner(userId) && isValidId(topicId) && parentUserExists(userId);
+        allow create: if isVerifiedOwner(userId) && isValidId(topicId)
+          && isValidRoadmapTopic(incoming(), topicId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && parentUserExists(userId)
+          && exists(/databases/$(database)/documents/users/$(userId)/roadmapStages/$(incoming().stageId));
+        allow update: if isVerifiedOwner(userId) && isValidId(topicId)
+          && isValidRoadmapTopic(incoming(), topicId)
+          && incoming().id == existing().id
+          && incoming().uid == existing().uid
+          && incoming().stageId == existing().stageId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'status', 'notes', 'sortOrder', 'updatedAt'])
+          && parentUserExists(userId);
+        allow delete: if isVerifiedOwner(userId) && isValidId(topicId) && parentUserExists(userId);
+      }
+
+      // Projects subcollection
+      match /projects/{projectId} {
+        allow list: if isEmailVerified() && request.auth.uid == userId && resource.data.uid == request.auth.uid;
+        allow get: if isVerifiedOwner(userId) && isValidId(projectId) && parentUserExists(userId);
+        allow create: if isVerifiedOwner(userId) && isValidId(projectId)
+          && isValidProject(incoming(), projectId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && parentUserExists(userId);
+        allow update: if isVerifiedOwner(userId) && isValidId(projectId)
+          && isValidProject(incoming(), projectId)
+          && incoming().id == existing().id
+          && incoming().uid == existing().uid
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'description', 'techStack', 'algorithmsUsed', 'dataset',
+            'githubUrl', 'liveUrl', 'documentation', 'startDate', 'completionDate', 'status', 'updatedAt'
+          ])
+          && parentUserExists(userId);
+        allow delete: if isVerifiedOwner(userId) && isValidId(projectId) && parentUserExists(userId);
+      }
+
+      // Goals subcollection
+      match /goals/{goalId} {
+        allow list: if isEmailVerified() && request.auth.uid == userId && resource.data.uid == request.auth.uid;
+        allow get: if isVerifiedOwner(userId) && isValidId(goalId) && parentUserExists(userId);
+        allow create: if isVerifiedOwner(userId) && isValidId(goalId)
+          && isValidGoal(incoming(), goalId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && parentUserExists(userId);
+        allow update: if isVerifiedOwner(userId) && isValidId(goalId)
+          && isValidGoal(incoming(), goalId)
+          && incoming().id == existing().id
+          && incoming().uid == existing().uid
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'cadence', 'title', 'targetValue', 'currentValue', 'unit', 'subjectFilter', 'deadline', 'completed', 'updatedAt'
+          ])
+          && parentUserExists(userId);
+        allow delete: if isVerifiedOwner(userId) && isValidId(goalId) && parentUserExists(userId);
+      }
+
+      // Milestones subcollection
+      match /milestones/{milestoneId} {
+        allow list: if isEmailVerified() && request.auth.uid == userId && resource.data.uid == request.auth.uid;
+        allow get: if isVerifiedOwner(userId) && isValidId(milestoneId) && parentUserExists(userId);
+        allow create: if isVerifiedOwner(userId) && isValidId(milestoneId)
+          && isValidMilestone(incoming(), milestoneId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && parentUserExists(userId);
+        allow update: if isVerifiedOwner(userId) && isValidId(milestoneId)
+          && isValidMilestone(incoming(), milestoneId)
+          && incoming().id == existing().id
+          && incoming().uid == existing().uid
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'type', 'title', 'description', 'targetDate', 'achieved', 'achievedAt', 'updatedAt'
+          ])
+          && parentUserExists(userId);
+        allow delete: if isVerifiedOwner(userId) && isValidId(milestoneId) && parentUserExists(userId);
+      }
+
+      // Resources subcollection
+      match /resources/{resourceId} {
+        allow list: if isEmailVerified() && request.auth.uid == userId && resource.data.uid == request.auth.uid;
+        allow get: if isVerifiedOwner(userId) && isValidId(resourceId) && parentUserExists(userId);
+        allow create: if isVerifiedOwner(userId) && isValidId(resourceId)
+          && isValidResource(incoming(), resourceId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && parentUserExists(userId);
+        allow update: if isVerifiedOwner(userId) && isValidId(resourceId)
+          && isValidResource(incoming(), resourceId)
+          && incoming().id == existing().id
+          && incoming().uid == existing().uid
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'resourceType', 'url', 'notes', 'linkedRecordId', 'updatedAt'
+          ])
+          && parentUserExists(userId);
+        allow delete: if isVerifiedOwner(userId) && isValidId(resourceId) && parentUserExists(userId);
+      }
+
+      // Revisions subcollection
+      match /revisions/{revisionId} {
+        allow list: if isEmailVerified() && request.auth.uid == userId && resource.data.uid == request.auth.uid;
+        allow get: if isVerifiedOwner(userId) && isValidId(revisionId) && parentUserExists(userId);
+        allow create: if isVerifiedOwner(userId) && isValidId(revisionId)
+          && isValidRevision(incoming(), revisionId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && parentUserExists(userId);
+        allow update: if isVerifiedOwner(userId) && isValidId(revisionId)
+          && isValidRevision(incoming(), revisionId)
+          && incoming().id == existing().id
+          && incoming().uid == existing().uid
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'recordId', 'topicTitle', 'scheduledDate', 'status', 'notes', 'completedAt', 'updatedAt'
+          ])
+          && parentUserExists(userId);
+        allow delete: if isVerifiedOwner(userId) && isValidId(revisionId) && parentUserExists(userId);
+      }
+    }
+  }
+}
