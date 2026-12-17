@@ -162,4 +162,9 @@ async function startServer() {
   });
 }
 
-startServer();
+// On Vercel the app is run by api/index.ts, so do not open a port there.
+if (!process.env.VERCEL) {
+  startServer();
+}
+
+export default app;
